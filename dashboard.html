@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Markets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111318;
+    --border: #1e2129;
+    --text: #e8eaf0;
+    --muted: #5a6070;
+    --up: #00d97e;
+    --down: #ff4560;
+    --neutral: #f0b429;
+    --accent: #4e8ef7;
+    --card-pad: clamp(16px, 3vw, 28px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    padding: clamp(16px, 4vw, 40px);
+    background-image:
+      radial-gradient(ellipse 60% 40% at 80% 10%, rgba(78,142,247,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 30% at 10% 80%, rgba(0,217,126,0.04) 0%, transparent 50%);
+  }
+
+  header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: clamp(20px, 4vw, 40px);
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-size: clamp(22px, 5vw, 34px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    color: var(--text);
+  }
+
+  .logo span { color: var(--accent); }
+
+  .meta {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+    line-height: 1.6;
+  }
+
+  #clock {
+    font-size: 13px;
+    color: var(--neutral);
+    display: block;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    gap: clamp(10px, 2vw, 18px);
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: var(--card-pad);
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s, transform 0.2s;
+    cursor: default;
+  }
+
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: #2a2f3a;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none;
+  }
+
+  .card.up::before   { background: radial-gradient(ellipse at top right, rgba(0,217,126,0.07), transparent 60%); opacity: 1; }
+  .card.down::before { background: radial-gradient(ellipse at top right, rgba(255,69,96,0.07), transparent 60%); opacity: 1; }
+
+  .card-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .card-name {
+    font-size: clamp(15px, 2.5vw, 18px);
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+
+  .card-value {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(26px, 5vw, 38px);
+    font-weight: 500;
+    line-height: 1;
+    margin-bottom: 10px;
+    letter-spacing: -1px;
+    color: var(--text);
+    transition: color 0.3s;
+  }
+
+  .card.up   .card-value { color: var(--up); }
+  .card.down .card-value { color: var(--down); }
+
+  .card-change {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  .card.up   .card-change { background: rgba(0,217,126,0.12); color: var(--up); }
+  .card.down .card-change { background: rgba(255,69,96,0.12);  color: var(--down); }
+  .card.neutral .card-change { background: rgba(240,180,41,0.12); color: var(--neutral); }
+
+  .card-footer {
+    margin-top: 14px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .skeleton .card-value,
+  .skeleton .card-change,
+  .skeleton .card-footer { opacity: 0.15; }
+
+  /* pulse animation on load */
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .loading .card-value { animation: pulse 1.2s ease-in-out infinite; }
+
+  /* refresh indicator */
+  #refresh-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 2px;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.3s linear;
+    z-index: 999;
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: clamp(20px, 4vw, 36px);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--up);
+    animation: blink 2s infinite;
+  }
+
+  @keyframes blink {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .error-dot { background: var(--down); animation: none; }
+
+  #last-update { color: var(--neutral); }
+
+  /* Responsive tweaks */
+  @media (max-width: 480px) {
+    body { padding: 14px; }
+    .card { border-radius: 12px; }
+  }
+
+  /* Section labels */
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin: 28px 0 10px;
+    padding-left: 2px;
+  }
+
+  .section-label:first-child { margin-top: 0; }
+
+  /* Error state */
+  .card.error .card-value { font-size: 14px; color: var(--down); }
+</style>
+</head>
+<body>
+
+<div id="refresh-bar"></div>
+
+<header>
+  <div class="logo">My<span>Markets</span></div>
+  <div class="meta">
+    <span id="clock">--:--:--</span>
+    <span>IST · Auto-refresh 30s</span>
+  </div>
+</header>
+
+<div class="section-label">Indian Indices</div>
+<div class="grid" id="indices-grid">
+  <div class="card loading" id="card-nifty">
+    <div class="card-tag">INDEX</div>
+    <div class="card-name">Nifty 50</div>
+    <div class="card-value">—</div>
+    <div class="card-change">Loading…</div>
+    <div class="card-footer"><span>NSE</span><span id="t-nifty">—</span></div>
+  </div>
+  <div class="card loading" id="card-banknifty">
+    <div class="card-tag">INDEX</div>
+    <div class="card-name">Bank Nifty</div>
+    <div class="card-value">—</div>
+    <div class="card-change">Loading…</div>
+    <div class="card-footer"><span>NSE</span><span id="t-banknifty">—</span></div>
+  </div>
+  <div class="card loading" id="card-sensex">
+    <div class="card-tag">INDEX</div>
+    <div class="card-name">Sensex</div>
+    <div class="card-value">—</div>
+    <div class="card-change">Loading…</div>
+    <div class="card-footer"><span>BSE</span><span id="t-sensex">—</span></div>
+  </div>
+</div>
+
+<div class="section-label">Commodities &amp; Forex</div>
+<div class="grid" id="comm-grid">
+  <div class="card loading" id="card-gold">
+    <div class="card-tag">COMMODITY</div>
+    <div class="card-name">Gold · 10 gm</div>
+    <div class="card-value">—</div>
+    <div class="card-change">Loading…</div>
+    <div class="card-footer"><span>INR / 10g</span><span id="t-gold">—</span></div>
+  </div>
+  <div class="card loading" id="card-silver">
+    <div class="card-tag">COMMODITY</div>
+    <div class="card-name">Silver · 1 kg</div>
+    <div class="card-value">—</div>
+    <div class="card-change">Loading…</div>
+    <div class="card-footer"><span>INR / kg</span><span id="t-silver">—</span></div>
+  </div>
+  <div class="card loading" id="card-usdinr">
+    <div class="card-tag">FOREX</div>
+    <div class="card-name">USD / INR</div>
+    <div class="card-value">—</div>
+    <div class="card-change">Loading…</div>
+    <div class="card-footer"><span>Forex</span><span id="t-usdinr">—</span></div>
+  </div>
+</div>
+
+<div class="status-row">
+  <div class="dot" id="status-dot"></div>
+  <span id="status-text">Fetching data…</span>
+  &nbsp;·&nbsp;
+  <span>Last update: <span id="last-update">—</span></span>
+</div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+// We use Yahoo Finance via a public CORS proxy (allorigins.win — free, no key needed)
+// Symbols: ^NSEI = Nifty50, ^NSEBANK = BankNifty, ^BSESN = Sensex
+//          GC=F = Gold futures USD/oz → convert to INR/10g
+//          SI=F = Silver futures USD/oz → convert to INR/kg
+//          USDINR=X = USD/INR rate
+
+const SYMBOLS = [
+  { id: 'nifty',     sym: '%5ENSEI',     label: 'Nifty 50',    tag: 'INDEX',     unit: '₹', decimals: 2, cat: 'index' },
+  { id: 'banknifty', sym: '%5ENSEBANK',  label: 'Bank Nifty',  tag: 'INDEX',     unit: '₹', decimals: 2, cat: 'index' },
+  { id: 'sensex',    sym: '%5EBSESN',    label: 'Sensex',      tag: 'INDEX',     unit: '₹', decimals: 2, cat: 'index' },
+  { id: 'gold',      sym: 'GC%3DF',      label: 'Gold · 10 gm',tag:'COMMODITY',  unit: '₹', decimals: 0, cat: 'gold'   },
+  { id: 'silver',    sym: 'SI%3DF',      label: 'Silver · 1 kg',tag:'COMMODITY', unit: '₹', decimals: 0, cat: 'silver' },
+  { id: 'usdinr',    sym: 'USDINR%3DX',  label: 'USD / INR',   tag: 'FOREX',     unit: '₹', decimals: 4, cat: 'forex'  },
+];
+
+const REFRESH_MS = 30000; // 30 seconds
+let usdInr = 84; // fallback; will be updated live
+
+// ─── CLOCK ────────────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const ist = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  const h = String(ist.getHours()).padStart(2,'0');
+  const m = String(ist.getMinutes()).padStart(2,'0');
+  const s = String(ist.getSeconds()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${h}:${m}:${s}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+function fmt(n, decimals) {
+  if (n === null || isNaN(n)) return '—';
+  if (n >= 1e7) return (n/1e7).toFixed(2) + ' Cr'; // crore for big numbers? keep raw for indices
+  return n.toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+function setCard(id, { price, change, changePct, prevClose, open, high, low, error }) {
+  const card = document.getElementById('card-' + id);
+  if (!card) return;
+  card.classList.remove('loading', 'up', 'down', 'neutral', 'error');
+
+  const valEl     = card.querySelector('.card-value');
+  const changeEl  = card.querySelector('.card-change');
+  const timeEl    = document.getElementById('t-' + id);
+
+  if (error) {
+    card.classList.add('error');
+    valEl.textContent    = 'Unavailable';
+    changeEl.textContent = error;
+    return;
+  }
+
+  const sym = SYMBOLS.find(s => s.id === id);
+  const d   = sym.decimals;
+
+  valEl.textContent = sym.unit + fmt(price, d);
+
+  const pct   = changePct != null ? changePct.toFixed(2) : '—';
+  const arrow = change >= 0 ? '▲' : '▼';
+  const absChange = Math.abs(change);
+  changeEl.textContent = '';
+  changeEl.innerHTML   = `${arrow} ${sym.unit}${fmt(absChange, d)} &nbsp;(${pct}%)`;
+
+  if (change > 0)      card.classList.add('up');
+  else if (change < 0) card.classList.add('down');
+  else                 card.classList.add('neutral');
+
+  const now = new Date();
+  const ist = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  if (timeEl) timeEl.textContent = ist.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+}
+
+// ─── FETCH via allorigins (free CORS proxy) ───────────────────────────────────
+async function fetchYahoo(encodedSym) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodedSym}?interval=1m&range=1d`;
+  const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
+  const res  = await fetch(proxy, { cache: 'no-store' });
+  const json = await res.json();
+  const data = JSON.parse(json.contents);
+  const meta = data.chart.result[0].meta;
+  return meta;
+}
+
+// ─── MAIN FETCH ───────────────────────────────────────────────────────────────
+async function fetchAll() {
+  // Animate refresh bar
+  const bar = document.getElementById('refresh-bar');
+  bar.style.width = '0%';
+  bar.style.transition = 'none';
+  setTimeout(() => { bar.style.transition = 'width 1s linear'; bar.style.width = '60%'; }, 50);
+
+  const dot  = document.getElementById('status-dot');
+  const stxt = document.getElementById('status-text');
+  dot.className  = 'dot';
+  stxt.textContent = 'Fetching…';
+
+  // First fetch USD/INR so we can convert commodities
+  try {
+    const m = await fetchYahoo('USDINR%3DX');
+    usdInr  = m.regularMarketPrice || 84;
+    const chg = (m.regularMarketPrice - m.previousClose);
+    const pct = (chg / m.previousClose) * 100;
+    setCard('usdinr', { price: m.regularMarketPrice, change: chg, changePct: pct });
+  } catch(e) {
+    setCard('usdinr', { error: 'Fetch failed' });
+  }
+
+  // Fetch remaining symbols
+  const rest = SYMBOLS.filter(s => s.id !== 'usdinr');
+  const results = await Promise.allSettled(rest.map(s => fetchYahoo(s.sym).then(m => ({ s, m }))));
+
+  results.forEach(r => {
+    if (r.status === 'rejected') return;
+    const { s, m } = r.value;
+    let price     = m.regularMarketPrice;
+    let prevClose = m.previousClose || m.chartPreviousClose;
+    let chg, pct;
+
+    // Convert USD commodities to INR
+    if (s.cat === 'gold') {
+      // Gold: USD per troy oz → INR per 10g
+      // 1 troy oz = 31.1035g, so 10g = 10/31.1035 troy oz
+      const priceInr10g = price * usdInr * (10 / 31.1035);
+      const prevInr10g  = prevClose * usdInr * (10 / 31.1035);
+      chg   = priceInr10g - prevInr10g;
+      pct   = (chg / prevInr10g) * 100;
+      price = priceInr10g;
+    } else if (s.cat === 'silver') {
+      // Silver: USD per troy oz → INR per kg
+      // 1 troy oz = 0.0311035 kg → 1 kg = 32.1507 troy oz
+      const priceInrKg = price * usdInr * 32.1507;
+      const prevInrKg  = prevClose * usdInr * 32.1507;
+      chg   = priceInrKg - prevInrKg;
+      pct   = (chg / prevInrKg) * 100;
+      price = priceInrKg;
+    } else {
+      chg = (m.regularMarketPrice - prevClose);
+      pct = (chg / prevClose) * 100;
+    }
+
+    setCard(s.id, { price, change: chg, changePct: pct, prevClose });
+  });
+
+  // Status
+  bar.style.width = '100%';
+  setTimeout(() => { bar.style.width = '0%'; bar.style.transition = 'none'; }, 600);
+  const now = new Date();
+  const ist = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  document.getElementById('last-update').textContent = ist.toLocaleTimeString('en-IN');
+  dot.className   = 'dot';
+  stxt.textContent = 'Live';
+}
+
+// ─── REFRESH BAR COUNTDOWN ────────────────────────────────────────────────────
+let countdown = REFRESH_MS / 1000;
+function tickCountdown() {
+  countdown--;
+  if (countdown <= 0) { countdown = REFRESH_MS / 1000; fetchAll(); }
+  const stxt = document.getElementById('status-text');
+  if (stxt.textContent.startsWith('Live')) {
+    stxt.textContent = `Live · refresh in ${countdown}s`;
+  }
+}
+
+// ─── BOOT ─────────────────────────────────────────────────────────────────────
+fetchAll();
+setInterval(tickCountdown, 1000);
+</script>
+</body>
+</html>
